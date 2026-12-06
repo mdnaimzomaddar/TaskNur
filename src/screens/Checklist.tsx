@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, FlatList } from 'react-native';
 import { confirmAction } from '../lib/dialog';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,12 +13,13 @@ type Props = {
   storageKey: string;
   defaults: string[];
   placeholder: string;
+  onProgress?: (pct: number) => void;
 };
 
 const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const BAR_H = 44;
 
-export default function Checklist({ title, subtitle, storageKey, defaults, placeholder }: Props) {
+export default function Checklist({ title, subtitle, storageKey, defaults, placeholder, onProgress }: Props) {
   const { C, ui } = useApp();
   const [items, setItems] = useStored<Item[]>(
     storageKey + '_items',
@@ -31,6 +32,21 @@ export default function Checklist({ title, subtitle, storageKey, defaults, place
   const doneToday = done[today] ?? [];
   const count = items.filter((i) => doneToday.includes(i.id)).length;
   const percent = items.length ? Math.round((count / items.length) * 100) : 0;
+
+  // ব্যাকগ্রাউন্ডের জন্য: শুধু মূল (ডিফল্ট) আইটেমের শতাংশ জানানো
+  const core = items.filter((i) => i.id.startsWith('d'));
+  const base = core.length ? core : items;
+  const corePct = base.length ? Math.round((base.filter((i) => doneToday.includes(i.id)).length / base.length) * 100) : 0;
+  useEffect(() => {
+    onProgress?.(corePct);
+  }, [corePct]);
+
+  // রাত ১২টা পেরোলে তারিখ নিজে বদলাতে প্রতি মিনিটে পেজ নতুন করে আঁকা হয়
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 60000);
+    return () => clearInterval(id);
+  }, []);
 
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();

@@ -1,11 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp, useStored, localDate, addDays, prettyDay, fmt12, calcStreaks } from '../lib/shared';
 import { scheduleOnce, cancelNotif, whenOf } from '../lib/notify';
 import { confirmAction } from '../lib/dialog';
 
-type Task = { id: string; title: string; done: boolean; date: string; time?: string };
+type Task = { id: string; title: string; done: boolean; date: string; time?: string; priority?: 1 | 2 | 3 };
+
+const PRIO = {
+  1: { label: 'Low', color: '#4DA3FF' },
+  2: { label: 'Medium', color: '#FFB020' },
+  3: { label: 'High', color: '#FF5C5C' },
+} as const;
 
 function TaskRow({
   t,
@@ -19,7 +25,8 @@ function TaskRow({
   onDelete: () => void;
 }) {
   const { C, ui } = useApp();
-  const color = t.done ? C.accent : C.danger;
+  const pinfo = t.priority ? PRIO[t.priority] : null;
+  const color = t.done ? C.accent : pinfo ? pinfo.color : C.danger;
   const meta: string[] = [];
   if (showDate) meta.push(prettyDay(t.date));
   if (t.time) {
@@ -32,7 +39,16 @@ function TaskRow({
         <Ionicons name={t.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={color} />
         <View style={{ flex: 1 }}>
           <Text style={[ui.taskText, t.done && ui.taskDone]}>{t.title}</Text>
-          {meta.length > 0 && <Text style={{ color: C.sub, fontSize: 12, marginTop: 2 }}>{meta.join('   ')}</Text>}
+          {(meta.length > 0 || pinfo) && (
+            <Text style={{ color: C.sub, fontSize: 12, marginTop: 2 }}>
+              {meta.join('   ')}
+              {pinfo ? (
+                <Text style={{ color: pinfo.color, fontWeight: '700' }}>
+                  {meta.length ? '   ' : ''}● {pinfo.label}
+                </Text>
+              ) : null}
+            </Text>
+          )}
         </View>
       </Pressable>
       <Pressable onPress={onDelete} style={{ padding: 12 }}>
@@ -42,16 +58,48 @@ function TaskRow({
   );
 }
 
+function Opt({ label, color, active, onPress }: { label: string; color: string; active: boolean; onPress: () => void }) {
+  const { C } = useApp();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        paddingVertical: 7,
+        paddingHorizontal: 14,
+        borderRadius: 20,
+        marginRight: 8,
+        marginBottom: 8,
+        borderWidth: 1,
+        borderColor: active ? color : C.border,
+        backgroundColor: active ? color : C.card,
+      }}
+    >
+      <Text style={{ color: active ? '#0F1115' : C.text, fontWeight: '700', fontSize: 13 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export default function Today() {
   const { C, ui } = useApp();
   const [tasks, setTasks] = useStored<Task[]>('tasks', []);
   const [text, setText] = useState('');
+  const [day, setDay] = useState<'today' | 'tomorrow'>('today');
+  const [prio, setPrio] = useState<1 | 2 | 3>(1);
+
+  // রাত ১২টা পেরোলে তারিখ নিজে বদলাতে প্রতি মিনিটে পেজ নতুন করে আঁকা হয়
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick((n) => n + 1), 60000);
+    return () => clearInterval(id);
+  }, []);
 
   const today = localDate();
-  const todayList = tasks.filter((t) => t.date === today);
+  const tomorrow = localDate(addDays(1));
+  const pr = (t: Task) => t.priority ?? 2;
+  const todayList = tasks.filter((t) => t.date === today).sort((a, b) => pr(b) - pr(a));
   const yesterday = localDate(addDays(-1));
   const overdue = tasks.filter((t) => t.date === yesterday && !t.done); // এক দিন পরে হোম থেকে সরে যায়, ইতিহাসে থাকে
-  const upcoming = tasks.filter((t) => t.date > today); // আগে তৈরি করা ভবিষ্যৎ টাস্ক হারিয়ে না যাওয়ার জন্য
+  const upcoming = tasks.filter((t) => t.date > today).sort((a, b) => pr(b) - pr(a)); // আগে তৈরি করা ভবিষ্যৎ টাস্ক হারিয়ে না যাওয়ার জন্য
   const upDates = Array.from(new Set(upcoming.map((t) => t.date))).sort();
 
   const doneCount = todayList.filter((t) => t.done).length;
@@ -61,7 +109,10 @@ export default function Today() {
   const add = () => {
     const title = text.trim();
     if (!title) return;
-    setTasks((prev) => [...prev, { id: Date.now().toString(), title, done: false, date: today }]);
+    setTasks((prev) => [
+      ...prev,
+      { id: Date.now().toString(), title, done: false, date: day === 'tomorrow' ? tomorrow : today, priority: prio },
+    ]);
     setText('');
   };
 
@@ -113,6 +164,14 @@ export default function Today() {
         <Pressable style={ui.addBtn} onPress={add}>
           <Ionicons name="add" size={26} color={C.onAccent} />
         </Pressable>
+      </View>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: -6 }}>
+        <Opt label="Today" color={C.accent} active={day === 'today'} onPress={() => setDay('today')} />
+        <Opt label="Tomorrow" color={C.accent} active={day === 'tomorrow'} onPress={() => setDay('tomorrow')} />
+        {([1, 2, 3] as const).map((p) => (
+          <Opt key={p} label={`${p} ${PRIO[p].label}`} color={PRIO[p].color} active={prio === p} onPress={() => setPrio(p)} />
+        ))}
       </View>
 
       {overdue.length > 0 && (

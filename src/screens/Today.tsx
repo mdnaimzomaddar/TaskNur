@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react';
-import { View, Text, TextInput, Pressable, ScrollView } from 'react-native';
+import { View, Text, TextInput, Pressable, ScrollView, Keyboard } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp, useStored, localDate, addDays, prettyDay, fmt12, calcStreaks } from '../lib/shared';
 import { scheduleOnce, cancelNotif, whenOf } from '../lib/notify';
 import { confirmAction } from '../lib/dialog';
 
-type Task = { id: string; title: string; done: boolean; date: string; time?: string; priority?: 1 | 2 | 3 };
+type Prio = 0 | 1 | 2 | 3;
+type Task = { id: string; title: string; done: boolean; date: string; time?: string; priority?: Prio };
 
-const PRIO = {
+const PRIO: Record<Prio, { label: string; color: string }> = {
+  0: { label: 'Normal', color: '#8A91A0' },
   1: { label: 'Low', color: '#4DA3FF' },
   2: { label: 'Medium', color: '#FFB020' },
   3: { label: 'High', color: '#FF5C5C' },
-} as const;
+};
+const PRIO_ORDER: Prio[] = [0, 1, 2, 3];
 
 function TaskRow({
   t,
@@ -25,8 +28,8 @@ function TaskRow({
   onDelete: () => void;
 }) {
   const { C, ui } = useApp();
-  const pinfo = t.priority ? PRIO[t.priority] : null;
-  const color = t.done ? C.accent : pinfo ? pinfo.color : C.danger;
+  const p: Prio = t.priority ?? 0;
+  const color = t.done ? C.accent : PRIO[p].color;
   const meta: string[] = [];
   if (showDate) meta.push(prettyDay(t.date));
   if (t.time) {
@@ -39,12 +42,12 @@ function TaskRow({
         <Ionicons name={t.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={color} />
         <View style={{ flex: 1 }}>
           <Text style={[ui.taskText, t.done && ui.taskDone]}>{t.title}</Text>
-          {(meta.length > 0 || pinfo) && (
+          {(meta.length > 0 || p > 0) && (
             <Text style={{ color: C.sub, fontSize: 12, marginTop: 2 }}>
               {meta.join('   ')}
-              {pinfo ? (
-                <Text style={{ color: pinfo.color, fontWeight: '700' }}>
-                  {meta.length ? '   ' : ''}● {pinfo.label}
+              {p > 0 ? (
+                <Text style={{ color: PRIO[p].color, fontWeight: '700' }}>
+                  {meta.length ? '   ' : ''}● {PRIO[p].label}
                 </Text>
               ) : null}
             </Text>
@@ -58,33 +61,12 @@ function TaskRow({
   );
 }
 
-function Opt({ label, color, active, onPress }: { label: string; color: string; active: boolean; onPress: () => void }) {
-  const { C } = useApp();
-  return (
-    <Pressable
-      onPress={onPress}
-      style={{
-        paddingVertical: 7,
-        paddingHorizontal: 14,
-        borderRadius: 20,
-        marginRight: 8,
-        marginBottom: 8,
-        borderWidth: 1,
-        borderColor: active ? color : C.border,
-        backgroundColor: active ? color : C.card,
-      }}
-    >
-      <Text style={{ color: active ? '#0F1115' : C.text, fontWeight: '700', fontSize: 13 }}>{label}</Text>
-    </Pressable>
-  );
-}
-
 export default function Today() {
   const { C, ui } = useApp();
   const [tasks, setTasks] = useStored<Task[]>('tasks', []);
   const [text, setText] = useState('');
   const [day, setDay] = useState<'today' | 'tomorrow'>('today');
-  const [prio, setPrio] = useState<1 | 2 | 3>(1);
+  const [picking, setPicking] = useState(false);
 
   // রাত ১২টা পেরোলে তারিখ নিজে বদলাতে প্রতি মিনিটে পেজ নতুন করে আঁকা হয়
   const [, setTick] = useState(0);
@@ -95,25 +77,34 @@ export default function Today() {
 
   const today = localDate();
   const tomorrow = localDate(addDays(1));
-  const pr = (t: Task) => t.priority ?? 2;
-  const todayList = tasks.filter((t) => t.date === today).sort((a, b) => pr(b) - pr(a));
   const yesterday = localDate(addDays(-1));
+  const pr = (t: Task) => t.priority ?? 0;
+
+  const todayList = tasks.filter((t) => t.date === today).sort((a, b) => pr(b) - pr(a));
   const overdue = tasks.filter((t) => t.date === yesterday && !t.done); // এক দিন পরে হোম থেকে সরে যায়, ইতিহাসে থাকে
-  const upcoming = tasks.filter((t) => t.date > today).sort((a, b) => pr(b) - pr(a)); // আগে তৈরি করা ভবিষ্যৎ টাস্ক হারিয়ে না যাওয়ার জন্য
+  const upcoming = tasks.filter((t) => t.date > today).sort((a, b) => pr(b) - pr(a));
   const upDates = Array.from(new Set(upcoming.map((t) => t.date))).sort();
 
   const doneCount = todayList.filter((t) => t.done).length;
   const percent = todayList.length ? Math.round((doneCount / todayList.length) * 100) : 0;
   const streak = calcStreaks(tasks).current;
 
-  const add = () => {
+  // + চাপলে আগে প্রায়োরিটির অপশন দেখায়
+  const openPicker = () => {
+    if (!text.trim()) return;
+    Keyboard.dismiss();
+    setPicking(true);
+  };
+
+  const commit = (p: Prio) => {
     const title = text.trim();
     if (!title) return;
     setTasks((prev) => [
       ...prev,
-      { id: Date.now().toString(), title, done: false, date: day === 'tomorrow' ? tomorrow : today, priority: prio },
+      { id: Date.now().toString(), title, done: false, date: day === 'tomorrow' ? tomorrow : today, priority: p },
     ]);
     setText('');
+    setPicking(false);
   };
 
   const toggle = (t: Task) => {
@@ -158,21 +149,83 @@ export default function Today() {
           placeholder="Add a new task..."
           placeholderTextColor={C.sub}
           value={text}
-          onChangeText={setText}
-          onSubmitEditing={add}
+          onChangeText={(v) => {
+            setText(v);
+            if (picking) setPicking(false);
+          }}
+          onSubmitEditing={openPicker}
         />
-        <Pressable style={ui.addBtn} onPress={add}>
+        <Pressable style={ui.addBtn} onPress={openPicker}>
           <Ionicons name="add" size={26} color={C.onAccent} />
         </Pressable>
       </View>
 
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: -6 }}>
-        <Opt label="Today" color={C.accent} active={day === 'today'} onPress={() => setDay('today')} />
-        <Opt label="Tomorrow" color={C.accent} active={day === 'tomorrow'} onPress={() => setDay('tomorrow')} />
-        {([1, 2, 3] as const).map((p) => (
-          <Opt key={p} label={`${p} ${PRIO[p].label}`} color={PRIO[p].color} active={prio === p} onPress={() => setPrio(p)} />
-        ))}
+      {/* Today | Tomorrow */}
+      <View
+        style={{
+          alignSelf: 'center',
+          flexDirection: 'row',
+          backgroundColor: C.card,
+          borderRadius: 22,
+          borderWidth: 1,
+          borderColor: C.border,
+          padding: 3,
+          marginTop: -6,
+        }}
+      >
+        {(
+          [
+            { key: 'today', label: 'Today' },
+            { key: 'tomorrow', label: 'Tomorrow' },
+          ] as const
+        ).map((o) => {
+          const active = day === o.key;
+          return (
+            <Pressable
+              key={o.key}
+              onPress={() => setDay(o.key)}
+              style={{ paddingVertical: 8, paddingHorizontal: 24, borderRadius: 19, backgroundColor: active ? C.accent : 'transparent' }}
+            >
+              <Text style={{ color: active ? C.onAccent : C.text, fontWeight: '700', fontSize: 13 }}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
+
+      {/* প্রায়োরিটি বাছাই */}
+      {picking && (
+        <View style={[ui.card, { marginTop: 14 }]}>
+          <View style={ui.rowBetween}>
+            <View>
+              <Text style={ui.cardLabel}>Choose priority</Text>
+              <Text style={[ui.sub, { marginTop: 2 }]}>Adding to {day === 'tomorrow' ? 'tomorrow' : 'today'}</Text>
+            </View>
+            <Pressable onPress={() => setPicking(false)} style={{ padding: 6 }}>
+              <Ionicons name="close" size={22} color={C.sub} />
+            </Pressable>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+            {PRIO_ORDER.map((p) => (
+              <Pressable
+                key={p}
+                onPress={() => commit(p)}
+                style={{
+                  flex: 1,
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingVertical: 12,
+                  borderRadius: 14,
+                  borderWidth: 1.5,
+                  borderColor: PRIO[p].color,
+                }}
+              >
+                <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: PRIO[p].color }} />
+                <Text style={{ color: C.text, fontWeight: '600', fontSize: 12 }}>{PRIO[p].label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
 
       {overdue.length > 0 && (
         <>

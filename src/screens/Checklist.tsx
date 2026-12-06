@@ -14,12 +14,13 @@ type Props = {
   defaults: string[];
   placeholder: string;
   onProgress?: (pct: number) => void;
+  showProgress?: boolean;
 };
 
 const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const BAR_H = 44;
 
-export default function Checklist({ title, subtitle, storageKey, defaults, placeholder, onProgress }: Props) {
+export default function Checklist({ title, subtitle, storageKey, defaults, placeholder, onProgress, showProgress = true }: Props) {
   const { C, ui } = useApp();
   const [items, setItems] = useStored<Item[]>(
     storageKey + '_items',
@@ -76,20 +77,22 @@ export default function Checklist({ title, subtitle, storageKey, defaults, place
       <Text style={ui.title}>{title}</Text>
       <Text style={ui.sub}>{subtitle}</Text>
 
-      <View style={ui.card}>
-        <View style={ui.rowBetween}>
-          <Text style={ui.cardLabel}>Today</Text>
-          <Text style={[ui.cardLabel, { color: C.accent }]}>{percent}%</Text>
+      {showProgress && (
+        <View style={ui.card}>
+          <View style={ui.rowBetween}>
+            <Text style={ui.cardLabel}>Today</Text>
+            <Text style={[ui.cardLabel, { color: C.accent }]}>{percent}%</Text>
+          </View>
+          <View style={ui.barBg}>
+            <View style={[ui.barFill, { width: `${percent}%` }]} />
+          </View>
+          <Text style={ui.sub}>
+            {count} of {items.length} done
+          </Text>
         </View>
-        <View style={ui.barBg}>
-          <View style={[ui.barFill, { width: `${percent}%` }]} />
-        </View>
-        <Text style={ui.sub}>
-          {count} of {items.length} done
-        </Text>
-      </View>
+      )}
 
-      <View style={[ui.card, { marginTop: 12, paddingVertical: 12 }]}>
+      <View style={[ui.card, { marginTop: showProgress ? 12 : 18, paddingVertical: 12 }]}>
         <View style={ui.rowBetween}>
           <Text style={ui.cardLabel}>Last 7 days</Text>
           <Text style={ui.sub}>

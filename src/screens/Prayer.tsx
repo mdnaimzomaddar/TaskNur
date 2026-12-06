@@ -72,6 +72,7 @@ export default function Prayer() {
           defaults={['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']}
           placeholder="Add nafl / zikr..."
           onProgress={setPct}
+          showProgress={false}
         />
       ) : (
         <Checklist

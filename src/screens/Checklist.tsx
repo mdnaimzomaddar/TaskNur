@@ -128,7 +128,7 @@ export default function Checklist({ title, subtitle, storageKey, defaults, place
       <FlatList
         data={items}
         keyExtractor={(i) => i.id}
-        contentContainerStyle={{ paddingBottom: 20 }}
+        contentContainerStyle={{ paddingBottom: 90 }}
         ListEmptyComponent={<Text style={ui.empty}>Nothing here yet. Add your first item.</Text>}
         renderItem={({ item }) => {
           const isDone = doneToday.includes(item.id);

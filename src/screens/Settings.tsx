@@ -35,6 +35,39 @@ function Row({
   );
 }
 
+function Stepper({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (v: number) => void;
+}) {
+  const { C, ui } = useApp();
+  const btn = { width: 36, height: 36, borderRadius: 10, backgroundColor: C.border, alignItems: 'center' as const, justifyContent: 'center' as const };
+  return (
+    <View style={[ui.rowBetween, { paddingVertical: 8 }]}>
+      <Text style={ui.cardLabel}>{label}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Pressable onPress={() => onChange(Math.max(min, value - step))} style={btn}>
+          <Ionicons name="remove" size={18} color={C.text} />
+        </Pressable>
+        <Text style={{ color: C.text, fontWeight: '700', minWidth: 58, textAlign: 'center' }}>{value} min</Text>
+        <Pressable onPress={() => onChange(Math.min(max, value + step))} style={[btn, { backgroundColor: C.accent }]}>
+          <Ionicons name="add" size={18} color={C.onAccent} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export default function Settings({ onOpen }: { onOpen: (p: 'reminders' | 'backup') => void }) {
   const { C, ui, settings, setSettings } = useApp();
   const [msg, setMsg] = useState('');
@@ -111,6 +144,27 @@ export default function Settings({ onOpen }: { onOpen: (p: 'reminders' | 'backup
           />
         }
       />
+
+      <Row
+        icon="timer-outline"
+        title="Focus timer"
+        sub="Floating timer button (Pomodoro)"
+        right={
+          <Switch
+            value={settings.focusEnabled}
+            onValueChange={(v) => setSettings({ focusEnabled: v })}
+            trackColor={{ false: C.border, true: C.accentDim }}
+            thumbColor={settings.focusEnabled ? C.accent : C.sub}
+          />
+        }
+      />
+      {settings.focusEnabled && (
+        <View style={[ui.card, { marginTop: 12 }]}>
+          <Stepper label="Focus" value={settings.focusMin} min={5} max={90} step={5} onChange={(v) => setSettings({ focusMin: v })} />
+          <Stepper label="Short break" value={settings.breakMin} min={1} max={30} step={1} onChange={(v) => setSettings({ breakMin: v })} />
+          <Stepper label="Long break" value={settings.longMin} min={5} max={60} step={5} onChange={(v) => setSettings({ longMin: v })} />
+        </View>
+      )}
 
       <Text style={ui.section}>NOTIFICATIONS</Text>
       <Row icon="alarm-outline" title="Daily reminders" sub="Repeat every day at a set time" onPress={() => onOpen('reminders')} />

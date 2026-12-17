@@ -12,9 +12,11 @@ const FLAME = '#FFB020';
 export default function Weekly() {
   const { C, ui, settings } = useApp();
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [focus, setFocus] = useState<Record<string, { sessions: number; minutes: number }>>({});
 
   useEffect(() => {
     AsyncStorage.getItem('tasks').then((v) => v && setTasks(JSON.parse(v)));
+    AsyncStorage.getItem('focus_log').then((v) => v && setFocus(JSON.parse(v)));
   }, []);
 
   const today = localDate();
@@ -35,6 +37,11 @@ export default function Weekly() {
   const best = [...days].sort((a, b) => b.percent - a.percent)[0];
   const streak = calcStreaks(tasks);
 
+  const fMin = days.map((d) => focus[d.date]?.minutes ?? 0);
+  const fSessions = days.reduce((a, d) => a + (focus[d.date]?.sessions ?? 0), 0);
+  const fTotal = fMin.reduce((a, b) => a + b, 0);
+  const fMax = Math.max(30, ...fMin);
+
   const cutoff = settings.keepDays > 0 ? localDate(addDays(-settings.keepDays)) : '0000-00-00';
   const history = Array.from(new Set(tasks.map((t) => t.date)))
     .filter((d) => d < today && d >= cutoff)
@@ -43,7 +50,7 @@ export default function Weekly() {
     .slice(0, 90);
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 30 }}>
+    <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 90 }}>
       <Text style={ui.title}>Weekly</Text>
       <Text style={ui.sub}>Last 7 days of tasks</Text>
 
@@ -105,6 +112,31 @@ export default function Weekly() {
         <Text style={ui.sub}>Best day</Text>
         <Text style={[ui.cardLabel, { marginTop: 4 }]}>{best && best.total ? `${best.label} (${best.percent}%)` : 'No data yet'}</Text>
       </View>
+
+      {settings.focusEnabled && (
+        <View style={[ui.card, { marginTop: 14 }]}>
+          <View style={ui.rowBetween}>
+            <Text style={ui.cardLabel}>Focus time</Text>
+            <Text style={[ui.cardLabel, { color: C.accent }]}>
+              {fTotal} min · {fSessions} {fSessions === 1 ? 'session' : 'sessions'}
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 70, marginTop: 12 }}>
+            {days.map((d, i) => (
+              <View key={d.date} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end' }}>
+                <View style={{ width: 14, height: Math.max(3, (fMin[i] / fMax) * 60), backgroundColor: d.date === today ? C.accent : C.accentDim, borderRadius: 5 }} />
+              </View>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', marginTop: 6 }}>
+            {days.map((d) => (
+              <Text key={d.date} style={{ flex: 1, textAlign: 'center', fontSize: 11, color: d.date === today ? C.accent : C.sub }}>
+                {d.label}
+              </Text>
+            ))}
+          </View>
+        </View>
+      )}
 
       <Text style={[ui.title, { fontSize: 22, marginTop: 28, marginBottom: 6 }]}>History</Text>
       <Text style={[ui.sub, { marginTop: 0, marginBottom: 6 }]}>

@@ -125,7 +125,7 @@ export default function Today() {
     });
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 30 }}>
+    <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 90 }}>
       <Text style={ui.title}>Today</Text>
       <Text style={ui.sub}>{new Date().toDateString()}</Text>
       <Text style={[ui.sub, { color: C.accent, fontWeight: '600' }]}>🔥 {streak} day streak</Text>

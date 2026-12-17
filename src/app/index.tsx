@@ -12,6 +12,8 @@ import Target from '../screens/Target';
 import Reminders from '../screens/Reminders';
 import Backup from '../screens/Backup';
 import Settings from '../screens/Settings';
+import FocusScreen, { FocusFab } from '../screens/Focus';
+import { FocusProvider } from '../lib/focus';
 
 type TabKey = 'today' | 'weekly' | 'prayer' | 'study' | 'target';
 type Panel = null | 'reminders' | 'backup';
@@ -29,6 +31,7 @@ function App() {
   const [tab, setTab] = useState<TabKey>('today');
   const [showSettings, setShowSettings] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
+  const [focusOpen, setFocusOpen] = useState(false);
 
   const tabs = ALL_TABS.filter((t) => (t.key !== 'prayer' || settings.prayerEnabled) && (t.key !== 'study' || settings.studyEnabled));
 
@@ -54,6 +57,10 @@ function App() {
   // ব্যাক বাটন: ভেতরের পেজ, তারপর Settings, তারপর Today, তারপর অ্যাপ বন্ধ
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (focusOpen) {
+        setFocusOpen(false);
+        return true;
+      }
       if (panel) {
         setPanel(null);
         return true;
@@ -69,12 +76,24 @@ function App() {
       return false;
     });
     return () => sub.remove();
-  }, [panel, showSettings, tab]);
+  }, [focusOpen, panel, showSettings, tab]);
 
   const toggleSettings = () => {
     setPanel(null);
     setShowSettings((v) => !v);
   };
+
+  // ফোকাস স্ক্রিন: পুরো পর্দা জুড়ে (নরম মোড, নিচে নামিয়ে বের হওয়া যায়, টাইমার চলতে থাকে)
+  if (focusOpen) {
+    return (
+      <SafeAreaView style={s.safe}>
+        <StatusBar barStyle={settings.theme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={C.bg} />
+        <View style={s.content}>
+          <FocusScreen onClose={() => setFocusOpen(false)} />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={s.safe}>
@@ -110,6 +129,7 @@ function App() {
             {tab === 'target' && <Target />}
           </>
         )}
+        {settings.focusEnabled && !showSettings && <FocusFab onPress={() => setFocusOpen(true)} />}
       </View>
 
       <View style={s.tabBar}>
@@ -138,7 +158,9 @@ function App() {
 export default function Root() {
   return (
     <AppProvider>
-      <App />
+      <FocusProvider>
+        <App />
+      </FocusProvider>
     </AppProvider>
   );
 }

@@ -27,8 +27,26 @@ export const LIGHT = {
 };
 export type Palette = typeof DARK;
 
-export type Settings = { theme: 'dark' | 'light'; prayerEnabled: boolean; studyEnabled: boolean; keepDays: number };
-const DEFAULTS: Settings = { theme: 'dark', prayerEnabled: false, studyEnabled: true, keepDays: 90 };
+export type Settings = {
+  theme: 'dark' | 'light';
+  prayerEnabled: boolean;
+  studyEnabled: boolean;
+  keepDays: number;
+  focusEnabled: boolean;
+  focusMin: number;
+  breakMin: number;
+  longMin: number;
+};
+const DEFAULTS: Settings = {
+  theme: 'dark',
+  prayerEnabled: false,
+  studyEnabled: true,
+  keepDays: 90,
+  focusEnabled: true,
+  focusMin: 25,
+  breakMin: 5,
+  longMin: 15,
+};
 
 export const makeUi = (C: Palette) =>
   StyleSheet.create({
@@ -202,7 +220,7 @@ export async function cleanupOld(keepDays: number) {
       if (kept.length !== arr.length) await AsyncStorage.setItem('tasks', JSON.stringify(kept));
     }
 
-    for (const key of ['prayer_done', 'study_done', 'islamic_done']) {
+    for (const key of ['prayer_done', 'study_done', 'islamic_done', 'focus_log']) {
       const raw = await AsyncStorage.getItem(key);
       if (!raw) continue;
       const obj: Record<string, string[]> = JSON.parse(raw);

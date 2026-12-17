@@ -152,7 +152,7 @@ export default function Target() {
         })}
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 30 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 90 }}>
         {mode === 'today' ? (
           <>
             <View style={ui.inputRow}>

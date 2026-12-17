@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useApp } from '../lib/shared';
 import { rescheduleAll } from '../lib/notify';
 
-const KEYS = ['tasks', 'prayer_items', 'prayer_done', 'islamic_items', 'islamic_done', 'study_items', 'study_done', 'goals', 'futures', 'reminders', 'settings'];
+const KEYS = ['tasks', 'prayer_items', 'prayer_done', 'islamic_items', 'islamic_done', 'study_items', 'study_done', 'goals', 'futures', 'reminders', 'focus_log', 'settings'];
 
 export default function Backup({ onClose }: { onClose: () => void }) {
   const { C, ui } = useApp();
